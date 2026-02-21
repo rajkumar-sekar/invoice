@@ -250,21 +250,41 @@ class InvoicePDFGenerator:
         elements.append(Spacer(1, 0.2*inch))
         
         # Items table
-        items_data = [['S.No', 'Description', 'HSN/SAC', 'Qty', 'Unit', 'Rate', 'GST %', 'Amount']]
+        has_item_discount = any(item.discount_percent > 0 for item in invoice.items)
+        
+        if has_item_discount:
+            items_data = [['S.No', 'Description', 'HSN/SAC', 'Qty', 'Unit', 'Rate', 'Disc %', 'GST %', 'Amount']]
+            col_widths = [0.4*inch, 1.8*inch, 0.8*inch, 0.5*inch, 0.5*inch, 0.8*inch, 0.5*inch, 0.5*inch, 0.9*inch]
+        else:
+            items_data = [['S.No', 'Description', 'HSN/SAC', 'Qty', 'Unit', 'Rate', 'GST %', 'Amount']]
+            col_widths = [0.4*inch, 2.2*inch, 0.8*inch, 0.6*inch, 0.6*inch, 0.9*inch, 0.6*inch, 1*inch]
         
         for idx, item in enumerate(invoice.items, 1):
-            items_data.append([
-                str(idx),
-                item.product_name,
-                item.hsn_code or item.sac_code or 'N/A',
-                f"{item.quantity:.2f}",
-                item.unit,
-                f"{item.rate:.2f}",
-                f"{item.gst_rate}%",
-                f"{item.amount:.2f}"
-            ])
+            if has_item_discount:
+                items_data.append([
+                    str(idx),
+                    item.product_name,
+                    item.hsn_code or item.sac_code or 'N/A',
+                    f"{item.quantity:.2f}",
+                    item.unit,
+                    f"{item.rate:.2f}",
+                    f"{item.discount_percent:.1f}%" if item.discount_percent > 0 else "-",
+                    f"{item.gst_rate}%",
+                    f"{item.amount:.2f}"
+                ])
+            else:
+                items_data.append([
+                    str(idx),
+                    item.product_name,
+                    item.hsn_code or item.sac_code or 'N/A',
+                    f"{item.quantity:.2f}",
+                    item.unit,
+                    f"{item.rate:.2f}",
+                    f"{item.gst_rate}%",
+                    f"{item.amount:.2f}"
+                ])
         
-        items_table = Table(items_data, colWidths=[0.4*inch, 2.2*inch, 0.8*inch, 0.6*inch, 0.6*inch, 0.9*inch, 0.6*inch, 1*inch])
+        items_table = Table(items_data, colWidths=col_widths)
         items_table.setStyle(TableStyle([
             ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
             ('FONTSIZE', (0, 0), (-1, 0), 9),
