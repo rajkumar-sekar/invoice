@@ -42,12 +42,12 @@ class PaymentStatus(str, Enum):
 class CompanyModel(BaseModel):
     id: Optional[str] = None
     name: str = Field(..., min_length=1)
-    gstin: str = Field(..., pattern=r'^\d{2}[A-Z]{5}\d{4}[A-Z]{1}[A-Z\d]{1}[Z]{1}[A-Z\d]{1}$')
+    gstin: Optional[str] = Field(None, pattern=r'^\d{2}[A-Z]{5}\d{4}[A-Z]{1}[A-Z\d]{1}[Z]{1}[A-Z\d]{1}$')
     pan: Optional[str] = None
     address: str
     city: str
     state: str
-    state_code: str = Field(..., pattern=r'^\d{2}$')
+    state_code: Optional[str] = Field(None, pattern=r'^\d{2}$')
     pincode: str
     email: EmailStr
     phone: str = Field(..., pattern=r'^\d{10}$')
@@ -56,6 +56,13 @@ class CompanyModel(BaseModel):
     ifsc_code: Optional[str] = None
     logo_url: Optional[str] = None
     created_at: Optional[datetime] = None
+    
+    @field_validator('gstin', 'state_code', mode='before')
+    @classmethod
+    def empty_str_to_none(cls, v):
+        if v == '' or v is None:
+            return None
+        return v
 
 class CustomerModel(BaseModel):
     id: Optional[str] = None
