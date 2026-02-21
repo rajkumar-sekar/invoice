@@ -105,7 +105,25 @@ const Companies = () => {
   };
 
   const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
+    const { name, value } = e.target;
+    let formattedValue = value;
+    
+    // Auto-format GSTIN to uppercase
+    if (name === 'gstin') {
+      formattedValue = value.toUpperCase();
+    }
+    
+    // Auto-format state_code to only allow digits
+    if (name === 'state_code') {
+      formattedValue = value.replace(/\D/g, '').slice(0, 2);
+    }
+    
+    // Auto-format phone to only allow digits
+    if (name === 'phone') {
+      formattedValue = value.replace(/\D/g, '').slice(0, 10);
+    }
+    
+    setFormData({ ...formData, [name]: formattedValue });
   };
 
   return (
