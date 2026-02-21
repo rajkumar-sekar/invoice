@@ -320,7 +320,6 @@ class InvoicePDFGenerator:
 async def create_company(company: CompanyModel):
     company_dict = company.model_dump(exclude={'id', 'created_at'})
     # Generate custom ID using timestamp
-    import time
     company_dict['id'] = str(int(time.time() * 1000000))
     company_dict['created_at'] = datetime.now(timezone.utc).isoformat()
     
