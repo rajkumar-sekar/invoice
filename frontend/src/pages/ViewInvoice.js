@@ -206,6 +206,9 @@ const ViewInvoice = () => {
                 <th className="border border-slate-300 px-2 py-2 text-xs font-semibold text-right">Qty</th>
                 <th className="border border-slate-300 px-2 py-2 text-xs font-semibold text-left">Unit</th>
                 <th className="border border-slate-300 px-2 py-2 text-xs font-semibold text-right">Rate</th>
+                {invoice.items.some(item => item.discount_percent > 0) && (
+                  <th className="border border-slate-300 px-2 py-2 text-xs font-semibold text-right">Disc %</th>
+                )}
                 <th className="border border-slate-300 px-2 py-2 text-xs font-semibold text-right">GST %</th>
                 <th className="border border-slate-300 px-2 py-2 text-xs font-semibold text-right">Amount</th>
               </tr>
@@ -226,6 +229,11 @@ const ViewInvoice = () => {
                   <td className="border border-slate-300 px-2 py-2 text-xs text-right">{item.quantity}</td>
                   <td className="border border-slate-300 px-2 py-2 text-xs">{item.unit}</td>
                   <td className="border border-slate-300 px-2 py-2 text-xs text-right">{item.rate.toFixed(2)}</td>
+                  {invoice.items.some(item => item.discount_percent > 0) && (
+                    <td className="border border-slate-300 px-2 py-2 text-xs text-right">
+                      {item.discount_percent > 0 ? `${item.discount_percent}%` : '-'}
+                    </td>
+                  )}
                   <td className="border border-slate-300 px-2 py-2 text-xs text-right">{item.gst_rate}%</td>
                   <td className="border border-slate-300 px-2 py-2 text-xs text-right">{item.amount.toFixed(2)}</td>
                 </tr>
