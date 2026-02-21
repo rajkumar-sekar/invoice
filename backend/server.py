@@ -71,11 +71,18 @@ class CustomerModel(BaseModel):
     address: str
     city: str
     state: str
-    state_code: str = Field(..., pattern=r'^\d{2}$')
+    state_code: Optional[str] = Field(None, pattern=r'^\d{2}$')
     pincode: str
     email: EmailStr
     phone: str = Field(..., pattern=r'^\d{10}$')
     created_at: Optional[datetime] = None
+    
+    @field_validator('gstin', 'state_code', mode='before')
+    @classmethod
+    def empty_str_to_none(cls, v):
+        if v == '' or v is None:
+            return None
+        return v
 
 class ProductModel(BaseModel):
     id: Optional[str] = None
