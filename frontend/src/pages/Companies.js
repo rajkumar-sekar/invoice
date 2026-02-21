@@ -225,9 +225,11 @@ const Companies = () => {
                     value={formData.state_code}
                     onChange={handleChange}
                     placeholder="27"
+                    maxLength={2}
                     required
                     data-testid="company-state-code-input"
                   />
+                  <p className="text-xs text-muted-foreground mt-1">2 digits (e.g., 27 for Maharashtra)</p>
                 </div>
                 <div>
                   <Label htmlFor="pincode">Pincode *</Label>
