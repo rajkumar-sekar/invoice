@@ -106,6 +106,7 @@ class InvoiceItemModel(BaseModel):
     product_id: str
     product_name: str
     description: Optional[str] = None
+    custom_label: Optional[str] = None
     hsn_code: Optional[str] = None
     sac_code: Optional[str] = None
     quantity: float = Field(..., gt=0)
