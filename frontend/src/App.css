@@ -26,9 +26,34 @@
     width: 100%;
     box-shadow: none;
     border: none;
+    page-break-after: avoid;
   }
   .no-print {
     display: none !important;
+  }
+  
+  /* Remove headers and footers */
+  @page {
+    margin: 0.5cm;
+    size: A4;
+  }
+  
+  /* Hide Emergent branding */
+  [class*="emergent"], [class*="Emergent"], [href*="emergent"] {
+    display: none !important;
+  }
+  
+  /* Prevent page breaks inside important sections */
+  .invoice-paper table {
+    page-break-inside: avoid;
+  }
+  
+  /* Remove extra margins */
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: auto;
+    overflow: visible;
   }
 }
 
