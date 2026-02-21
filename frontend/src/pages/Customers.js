@@ -217,7 +217,7 @@ const Customers = () => {
                   />
                 </div>
                 <div>
-                  <Label htmlFor="state_code">State Code *</Label>
+                  <Label htmlFor="state_code">State Code</Label>
                   <Input
                     id="state_code"
                     name="state_code"
@@ -225,10 +225,9 @@ const Customers = () => {
                     onChange={handleChange}
                     placeholder="29"
                     maxLength={2}
-                    required
                     data-testid="customer-state-code-input"
                   />
-                  <p className="text-xs text-muted-foreground mt-1">2 digits (e.g., 29 for Karnataka)</p>
+                  <p className="text-xs text-muted-foreground mt-1">Optional. 2 digits (e.g., 29 for Karnataka)</p>
                 </div>
                 <div>
                   <Label htmlFor="pincode">Pincode *</Label>
