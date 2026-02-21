@@ -1,0 +1,177 @@
+{
+  "typography": {
+    "font_family": {
+      "heading": "Manrope, sans-serif",
+      "body": "DM Sans, sans-serif",
+      "mono": "JetBrains Mono, monospace"
+    },
+    "scale": {
+      "h1": "text-4xl md:text-5xl font-bold tracking-tight",
+      "h2": "text-3xl md:text-4xl font-semibold tracking-tight",
+      "h3": "text-2xl font-semibold tracking-tight",
+      "h4": "text-xl font-medium tracking-tight",
+      "body_lg": "text-lg leading-relaxed",
+      "body_base": "text-base leading-relaxed text-slate-600",
+      "body_sm": "text-sm leading-relaxed text-slate-500",
+      "caption": "text-xs tracking-wide uppercase text-slate-400 font-medium"
+    },
+    "imports": [
+      "@import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&family=JetBrains+Mono:wght@400;500&family=Manrope:wght@200..800&display=swap');"
+    ]
+  },
+  "colors": {
+    "palette": {
+      "light": {
+        "background": "210 40% 98%",
+        "foreground": "222 47% 11%",
+        "card": "0 0% 100%",
+        "card_foreground": "222 47% 11%",
+        "popover": "0 0% 100%",
+        "popover_foreground": "222 47% 11%",
+        "primary": "221 83% 53%",
+        "primary_foreground": "210 40% 98%",
+        "secondary": "210 40% 96.1%",
+        "secondary_foreground": "222 47% 11%",
+        "muted": "210 40% 96.1%",
+        "muted_foreground": "215 16% 47%",
+        "accent": "210 40% 96.1%",
+        "accent_foreground": "222 47% 11%",
+        "destructive": "0 84.2% 60.2%",
+        "destructive_foreground": "210 40% 98%",
+        "border": "214.3 31.8% 91.4%",
+        "input": "214.3 31.8% 91.4%",
+        "ring": "221 83% 53%"
+      },
+      "dark": {
+        "background": "222 47% 11%",
+        "foreground": "210 40% 98%",
+        "card": "222 47% 11%",
+        "card_foreground": "210 40% 98%",
+        "popover": "222 47% 11%",
+        "popover_foreground": "210 40% 98%",
+        "primary": "217 91% 60%",
+        "primary_foreground": "222 47% 11%",
+        "secondary": "217 32% 17%",
+        "secondary_foreground": "210 40% 98%",
+        "muted": "217 32% 17%",
+        "muted_foreground": "215 20% 65%",
+        "accent": "217 32% 17%",
+        "accent_foreground": "210 40% 98%",
+        "destructive": "0 62.8% 30.6%",
+        "destructive_foreground": "210 40% 98%",
+        "border": "217 32% 17%",
+        "input": "217 32% 17%",
+        "ring": "224 76% 48%"
+      }
+    },
+    "semantic": {
+      "success": "text-emerald-600 bg-emerald-50 border-emerald-200",
+      "warning": "text-amber-600 bg-amber-50 border-amber-200",
+      "error": "text-rose-600 bg-rose-50 border-rose-200",
+      "info": "text-blue-600 bg-blue-50 border-blue-200"
+    }
+  },
+  "layout": {
+    "dashboard_grid": "grid grid-cols-1 md:grid-cols-12 gap-6 p-6",
+    "card_container": "bg-card text-card-foreground rounded-xl border border-border/50 shadow-sm hover:shadow-md transition-shadow duration-300",
+    "invoice_paper": "bg-white shadow-lg max-w-[210mm] mx-auto p-[10mm] min-h-[297mm] border border-slate-200",
+    "section_spacing": "space-y-8",
+    "form_grid": "grid grid-cols-1 md:grid-cols-2 gap-6"
+  },
+  "components": {
+    "buttons": {
+      "primary": "bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm hover:shadow active:scale-[0.98] transition-all duration-200 font-medium rounded-lg px-4 py-2",
+      "secondary": "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:text-slate-900 shadow-sm active:scale-[0.98] transition-all duration-200 font-medium rounded-lg px-4 py-2",
+      "ghost": "hover:bg-slate-100 text-slate-600 hover:text-slate-900 transition-colors rounded-lg px-3 py-2"
+    },
+    "inputs": {
+      "default": "flex h-10 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 transition-all duration-200 focus:border-primary/50",
+      "error": "border-destructive focus-visible:ring-destructive"
+    },
+    "tables": {
+      "container": "w-full overflow-hidden rounded-lg border border-border bg-card",
+      "header": "bg-muted/50 text-muted-foreground font-medium text-xs uppercase tracking-wider h-10 px-4 text-left align-middle",
+      "row": "border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted",
+      "cell": "p-4 align-middle text-sm font-normal text-slate-700"
+    },
+    "badges": {
+      "paid": "bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wide",
+      "unpaid": "bg-rose-50 text-rose-700 border border-rose-200 px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wide",
+      "draft": "bg-slate-100 text-slate-700 border border-slate-200 px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wide"
+    }
+  },
+  "visual_enhancers": {
+    "glass_header": "bg-white/80 backdrop-blur-xl border-b border-slate-200/50 sticky top-0 z-50",
+    "subtle_gradient": "bg-gradient-to-b from-slate-50 to-white",
+    "dashboard_bg": "bg-slate-50/50 min-h-screen"
+  },
+  "gst_compliance": {
+    "invoice_fields": [
+      {
+        "section": "Header",
+        "fields": ["Invoice Number", "Invoice Date", "Due Date", "Place of Supply"]
+      },
+      {
+        "section": "Supplier",
+        "fields": ["Company Name", "Address", "GSTIN", "PAN", "Contact"]
+      },
+      {
+        "section": "Customer",
+        "fields": ["Customer Name", "Billing Address", "Shipping Address", "GSTIN", "State Code"]
+      },
+      {
+        "section": "Line Items",
+        "columns": ["Item Description", "HSN/SAC", "Qty", "Unit", "Rate", "Discount", "Taxable Value", "CGST Rate", "CGST Amount", "SGST Rate", "SGST Amount", "IGST Rate", "IGST Amount", "Total"]
+      },
+      {
+        "section": "Footer",
+        "fields": ["Total Amount in Words", "Bank Details", "Terms & Conditions", "Authorized Signatory"]
+      }
+    ]
+  },
+  "motion": {
+    "page_transition": {
+      "initial": { "opacity": 0, "y": 10 },
+      "animate": { "opacity": 1, "y": 0 },
+      "exit": { "opacity": 0, "y": -10 },
+      "transition": { "duration": 0.3, "ease": "easeOut" }
+    },
+    "list_item": {
+      "initial": { "opacity": 0, "x": -20 },
+      "animate": { "opacity": 1, "x": 0 }
+    }
+  },
+  "icons": {
+    "library": "lucide-react",
+    "dashboard": "LayoutDashboard",
+    "invoice": "FileText",
+    "company": "Building2",
+    "customers": "Users",
+    "products": "Package",
+    "settings": "Settings",
+    "plus": "Plus",
+    "download": "Download",
+    "printer": "Printer",
+    "trash": "Trash2",
+    "edit": "Pencil",
+    "check": "CheckCircle2",
+    "alert": "AlertCircle"
+  },
+  "instructions_to_main_agent": [
+    "Follow the 'Manrope' + 'DM Sans' typography strictly. Use 'JetBrains Mono' for invoice numbers and financial data tables.",
+    "Implement the GST logic: If Place of Supply == Company State -> CGST + SGST. If different -> IGST.",
+    "Use the 'invoice_paper' class for the actual invoice creation/view area to mimic a real A4 paper.",
+    "Ensure all monetary values are formatted with Indian formatting (e.g., ₹ 1,20,000.00).",
+    "Use 'sonner' for all notifications (Success: Invoice Saved, Error: GSTIN Invalid).",
+    "Dashboard should show 'Total Revenue', 'Outstanding Amount', and 'Monthly GST Liability'.",
+    "Do not use default Shadcn cards for everything. Use the 'card_container' styling defined above for better aesthetics.",
+    "For the Invoice Form, use a clean table for line items with real-time calculation."
+  ],
+  "universal_guidelines": [
+    "Do not use dark colors as gradients.",
+    "Create depth through layered design elements.",
+    "Every interaction needs micro-animations.",
+    "Use 2-3x more spacing than feels comfortable.",
+    "Interactive elements must include data-testid attributes."
+  ]
+}
