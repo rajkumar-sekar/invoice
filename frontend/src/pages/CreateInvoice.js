@@ -37,6 +37,7 @@ const CreateInvoice = () => {
       product_id: '',
       product_name: '',
       description: '',
+      custom_label: '',
       hsn_code: '',
       sac_code: '',
       quantity: 1,
