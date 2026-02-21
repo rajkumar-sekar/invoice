@@ -174,11 +174,13 @@ class InvoicePDFGenerator:
             fontName='Helvetica-Bold',
             spaceAfter=6
         ))
-        self.styles.add(ParagraphStyle(
-            name='Normal',
-            fontSize=9,
-            leading=12
-        ))
+        # Use existing Normal style or modify it
+        if 'InvoiceNormal' not in self.styles:
+            self.styles.add(ParagraphStyle(
+                name='InvoiceNormal',
+                fontSize=9,
+                leading=12
+            ))
     
     async def generate_pdf(self, invoice: InvoiceModel, company: CompanyModel, customer: CustomerModel) -> BytesIO:
         buffer = BytesIO()
