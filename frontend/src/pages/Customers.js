@@ -136,8 +136,10 @@ const Customers = () => {
                     value={formData.gstin}
                     onChange={handleChange}
                     placeholder="06AABCT5678K2Z0"
+                    maxLength={15}
                     data-testid="customer-gstin-input"
                   />
+                  <p className="text-xs text-muted-foreground mt-1">Optional. Format: 06AABCT5678K2Z0</p>
                 </div>
                 <div>
                   <Label htmlFor="email">Email *</Label>
