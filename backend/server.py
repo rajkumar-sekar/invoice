@@ -111,6 +111,7 @@ class InvoiceItemModel(BaseModel):
     quantity: float = Field(..., gt=0)
     unit: str
     rate: float = Field(..., gt=0)
+    discount_percent: float = Field(default=0, ge=0, le=100)
     gst_rate: float
     amount: float
 
@@ -124,6 +125,7 @@ class InvoiceModel(BaseModel):
     place_of_supply: str
     items: List[InvoiceItemModel] = Field(..., min_length=1)
     subtotal: float
+    discount_type: str = Field(default="percentage")  # "percentage" or "amount"
     discount_percent: float = Field(default=0, ge=0, le=100)
     discount_amount: float = Field(default=0)
     taxable_amount: float
