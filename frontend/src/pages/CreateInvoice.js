@@ -370,24 +370,33 @@ const CreateInvoice = () => {
                 </thead>
                 <tbody>
                   {items.map((item, index) => (
-                    <tr key={index} className="border-b" data-testid="item-row">
-                      <td className="py-2 px-3">
-                        <Select
-                          value={item.product_id}
-                          onValueChange={(value) => handleProductSelect(index, value)}
-                        >
-                          <SelectTrigger className="w-40" data-testid={`product-select-${index}`}>
-                            <SelectValue placeholder="Select" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {products.map((product) => (
-                              <SelectItem key={product.id} value={product.id}>
-                                {product.name}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </td>
+                    <React.Fragment key={index}>
+                      <tr className="border-b" data-testid="item-row">
+                        <td className="py-2 px-3">
+                          <Select
+                            value={item.product_id}
+                            onValueChange={(value) => handleProductSelect(index, value)}
+                          >
+                            <SelectTrigger className="w-40" data-testid={`product-select-${index}`}>
+                              <SelectValue placeholder="Select" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {products.map((product) => (
+                                <SelectItem key={product.id} value={product.id}>
+                                  {product.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <Input
+                            type="text"
+                            placeholder="Add label/note..."
+                            value={item.custom_label || ''}
+                            onChange={(e) => handleItemChange(index, 'custom_label', e.target.value)}
+                            className="w-40 mt-1 text-xs"
+                            data-testid={`custom-label-input-${index}`}
+                          />
+                        </td>
                       <td className="py-2 px-3">
                         <span className="text-sm font-mono">
                           {item.hsn_code || item.sac_code || '-'}
