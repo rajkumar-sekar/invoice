@@ -202,7 +202,6 @@ const CreateInvoice = () => {
     
     const invoiceData = {
       ...formData,
-      id: Date.now().toString(),
       company_id: selectedCompany.id,
       customer_id: selectedCustomer.id,
       items: items.filter((item) => item.product_id),
