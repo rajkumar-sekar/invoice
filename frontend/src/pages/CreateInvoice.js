@@ -456,6 +456,7 @@ const CreateInvoice = () => {
                         </Button>
                       </td>
                     </tr>
+                    </React.Fragment>
                   ))}
                 </tbody>
               </table>
