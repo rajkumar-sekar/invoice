@@ -79,6 +79,13 @@ class ProductModel(BaseModel):
     price: float = Field(..., gt=0)
     gst_rate: float = Field(..., ge=0, le=28)
     created_at: Optional[datetime] = None
+    
+    @field_validator('hsn_code', 'sac_code', mode='before')
+    @classmethod
+    def empty_str_to_none(cls, v):
+        if v == '' or v is None:
+            return None
+        return v
 
 class InvoiceItemModel(BaseModel):
     product_id: str
