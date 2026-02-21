@@ -356,10 +356,13 @@ async def delete_company(company_id: str):
 # Customers
 @api_router.post("/customers")
 async def create_customer(customer: CustomerModel):
-    customer_dict = customer.model_dump(exclude={'id'})
+    customer_dict = customer.model_dump(exclude={'id', 'created_at'})
+    # Generate custom ID
+    customer_dict['id'] = str(datetime.now(timezone.utc).timestamp()).replace('.', '')
     customer_dict['created_at'] = datetime.now(timezone.utc).isoformat()
-    result = await db.customers.insert_one(customer_dict)
-    customer_dict['id'] = str(result.inserted_id)
+    
+    # Insert and exclude MongoDB's _id from response
+    await db.customers.insert_one(customer_dict)
     return {"success": True, "data": customer_dict}
 
 @api_router.get("/customers")
