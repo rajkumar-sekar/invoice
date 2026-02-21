@@ -402,7 +402,6 @@ async def delete_customer(customer_id: str):
 async def create_product(product: ProductModel):
     product_dict = product.model_dump(exclude={'id', 'created_at'})
     # Generate custom ID using timestamp
-    import time
     product_dict['id'] = str(int(time.time() * 1000000))
     product_dict['created_at'] = datetime.now(timezone.utc).isoformat()
     
