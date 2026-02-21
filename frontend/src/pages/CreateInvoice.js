@@ -24,7 +24,9 @@ const CreateInvoice = () => {
     invoice_date: new Date().toISOString().split('T')[0],
     due_date: '',
     place_of_supply: '',
+    discount_type: 'percentage',
     discount_percent: 0,
+    discount_amount: 0,
     payment_status: 'Unpaid',
     notes: '',
     terms_conditions: '',
@@ -40,6 +42,7 @@ const CreateInvoice = () => {
       quantity: 1,
       unit: 'PCS',
       rate: 0,
+      discount_percent: 0,
       gst_rate: 0,
       amount: 0,
     },
@@ -96,6 +99,7 @@ const CreateInvoice = () => {
     const product = products.find((p) => p.id === productId);
     if (product) {
       const newItems = [...items];
+      const discountedRate = product.price * (1 - newItems[index].discount_percent / 100);
       newItems[index] = {
         ...newItems[index],
         product_id: product.id,
@@ -106,7 +110,7 @@ const CreateInvoice = () => {
         unit: product.unit,
         rate: product.price,
         gst_rate: product.gst_rate,
-        amount: newItems[index].quantity * product.price,
+        amount: newItems[index].quantity * discountedRate,
       };
       setItems(newItems);
     }
@@ -116,8 +120,12 @@ const CreateInvoice = () => {
     const newItems = [...items];
     newItems[index][field] = value;
     
-    if (field === 'quantity' || field === 'rate') {
-      newItems[index].amount = newItems[index].quantity * newItems[index].rate;
+    if (field === 'quantity' || field === 'rate' || field === 'discount_percent') {
+      const rate = newItems[index].rate;
+      const quantity = newItems[index].quantity;
+      const discountPercent = newItems[index].discount_percent || 0;
+      const discountedRate = rate * (1 - discountPercent / 100);
+      newItems[index].amount = quantity * discountedRate;
     }
     
     setItems(newItems);
@@ -135,6 +143,7 @@ const CreateInvoice = () => {
         quantity: 1,
         unit: 'PCS',
         rate: 0,
+        discount_percent: 0,
         gst_rate: 0,
         amount: 0,
       },
@@ -149,7 +158,14 @@ const CreateInvoice = () => {
 
   const calculateTotals = () => {
     const subtotal = items.reduce((sum, item) => sum + item.amount, 0);
-    const discountAmount = (subtotal * formData.discount_percent) / 100;
+    
+    let discountAmount = 0;
+    if (formData.discount_type === 'percentage') {
+      discountAmount = (subtotal * formData.discount_percent) / 100;
+    } else {
+      discountAmount = parseFloat(formData.discount_amount) || 0;
+    }
+    
     const taxableAmount = subtotal - discountAmount;
     
     const isIntraState = selectedCompany && selectedCustomer && 
@@ -346,6 +362,7 @@ const CreateInvoice = () => {
                     <th className="text-left py-2 px-3 text-xs font-medium">Qty</th>
                     <th className="text-left py-2 px-3 text-xs font-medium">Unit</th>
                     <th className="text-left py-2 px-3 text-xs font-medium">Rate</th>
+                    <th className="text-left py-2 px-3 text-xs font-medium">Disc %</th>
                     <th className="text-left py-2 px-3 text-xs font-medium">GST %</th>
                     <th className="text-left py-2 px-3 text-xs font-medium">Amount</th>
                     <th className="text-left py-2 px-3 text-xs font-medium"></th>
@@ -400,6 +417,18 @@ const CreateInvoice = () => {
                         />
                       </td>
                       <td className="py-2 px-3">
+                        <Input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          max="100"
+                          value={item.discount_percent}
+                          onChange={(e) => handleItemChange(index, 'discount_percent', parseFloat(e.target.value) || 0)}
+                          className="w-16"
+                          data-testid={`item-discount-input-${index}`}
+                        />
+                      </td>
+                      <td className="py-2 px-3">
                         <span className="text-sm">{item.gst_rate}%</span>
                       </td>
                       <td className="py-2 px-3">
@@ -431,19 +460,52 @@ const CreateInvoice = () => {
                 <span>Subtotal:</span>
                 <span className="font-medium">{formatCurrency(totals.subtotal)}</span>
               </div>
-              <div className="flex justify-between items-center text-sm">
-                <span>Discount:</span>
-                <div className="flex items-center gap-2">
-                  <Input
-                    type="number"
-                    step="0.01"
-                    value={formData.discount_percent}
-                    onChange={(e) => setFormData({ ...formData, discount_percent: parseFloat(e.target.value) || 0 })}
-                    className="w-20 h-8"
-                    data-testid="discount-input"
-                  />
-                  <span>%</span>
-                  <span className="font-medium w-24 text-right">{formatCurrency(totals.discountAmount)}</span>
+              <div className="border-t pt-3">
+                <div className="flex items-center gap-2 mb-2">
+                  <Label className="text-sm">Discount on Sales:</Label>
+                  <Select
+                    value={formData.discount_type}
+                    onValueChange={(value) => setFormData({ ...formData, discount_type: value })}
+                  >
+                    <SelectTrigger className="w-32 h-8" data-testid="discount-type-select">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="percentage">Percentage</SelectItem>
+                      <SelectItem value="amount">Amount</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex justify-between items-center text-sm">
+                  <span>Discount:</span>
+                  <div className="flex items-center gap-2">
+                    {formData.discount_type === 'percentage' ? (
+                      <>
+                        <Input
+                          type="number"
+                          step="0.01"
+                          value={formData.discount_percent}
+                          onChange={(e) => setFormData({ ...formData, discount_percent: parseFloat(e.target.value) || 0 })}
+                          className="w-20 h-8"
+                          data-testid="discount-input"
+                        />
+                        <span>%</span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="text-xs">₹</span>
+                        <Input
+                          type="number"
+                          step="0.01"
+                          value={formData.discount_amount}
+                          onChange={(e) => setFormData({ ...formData, discount_amount: parseFloat(e.target.value) || 0 })}
+                          className="w-24 h-8"
+                          data-testid="discount-amount-input"
+                        />
+                      </>
+                    )}
+                    <span className="font-medium w-24 text-right">{formatCurrency(totals.discountAmount)}</span>
+                  </div>
                 </div>
               </div>
               <div className="flex justify-between text-sm">
