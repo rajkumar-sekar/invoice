@@ -318,13 +318,16 @@ class InvoicePDFGenerator:
 @api_router.post("/companies")
 async def create_company(company: CompanyModel):
     company_dict = company.model_dump(exclude={'id', 'created_at'})
-    # Generate custom ID
-    company_dict['id'] = str(datetime.now(timezone.utc).timestamp()).replace('.', '')
+    # Generate custom ID using timestamp
+    import time
+    company_dict['id'] = str(int(time.time() * 1000000))
     company_dict['created_at'] = datetime.now(timezone.utc).isoformat()
     
-    # Insert and exclude MongoDB's _id from response
+    # Insert into MongoDB
     await db.companies.insert_one(company_dict)
-    return {"success": True, "data": company_dict}
+    
+    # Return only the fields we want (exclude MongoDB's _id)
+    return {"success": True, "data": {k: v for k, v in company_dict.items() if k != '_id'}}
 
 @api_router.get("/companies")
 async def get_companies():
