@@ -229,6 +229,77 @@ const ViewInvoice = () => {
           </table>
         </div>
 
+        {/* HSN Summary Table */}
+        <div className="mb-6">
+          <h3 className="font-semibold text-sm mb-2">Tax Summary (HSN/SAC-wise)</h3>
+          <table className="w-full border-collapse border border-slate-300">
+            <thead className="bg-slate-100">
+              <tr>
+                <th className="border border-slate-300 px-2 py-2 text-xs font-semibold text-left">HSN/SAC</th>
+                <th className="border border-slate-300 px-2 py-2 text-xs font-semibold text-right">Taxable Value</th>
+                {isIntraState ? (
+                  <>
+                    <th className="border border-slate-300 px-2 py-2 text-xs font-semibold text-right">CGST</th>
+                    <th className="border border-slate-300 px-2 py-2 text-xs font-semibold text-right">SGST</th>
+                  </>
+                ) : (
+                  <th className="border border-slate-300 px-2 py-2 text-xs font-semibold text-right">IGST</th>
+                )}
+                <th className="border border-slate-300 px-2 py-2 text-xs font-semibold text-right">Total Tax</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(() => {
+                const hsnSummary = {};
+                const subtotal = invoice.items.reduce((sum, item) => sum + item.amount, 0);
+                const taxableAmount = invoice.taxable_amount;
+                
+                invoice.items.forEach(item => {
+                  const hsnCode = item.hsn_code || item.sac_code || 'N/A';
+                  const itemTaxable = (item.amount / subtotal) * taxableAmount;
+                  
+                  if (!hsnSummary[hsnCode]) {
+                    hsnSummary[hsnCode] = {
+                      taxable: 0,
+                      cgst: 0,
+                      sgst: 0,
+                      igst: 0,
+                      gstRate: item.gst_rate
+                    };
+                  }
+                  
+                  hsnSummary[hsnCode].taxable += itemTaxable;
+                  
+                  if (isIntraState) {
+                    hsnSummary[hsnCode].cgst += (itemTaxable * item.gst_rate) / 200;
+                    hsnSummary[hsnCode].sgst += (itemTaxable * item.gst_rate) / 200;
+                  } else {
+                    hsnSummary[hsnCode].igst += (itemTaxable * item.gst_rate) / 100;
+                  }
+                });
+                
+                return Object.entries(hsnSummary).map(([hsn, data]) => (
+                  <tr key={hsn}>
+                    <td className="border border-slate-300 px-2 py-2 text-xs font-mono">{hsn} ({data.gstRate}%)</td>
+                    <td className="border border-slate-300 px-2 py-2 text-xs text-right">{formatCurrency(data.taxable)}</td>
+                    {isIntraState ? (
+                      <>
+                        <td className="border border-slate-300 px-2 py-2 text-xs text-right">{formatCurrency(data.cgst)}</td>
+                        <td className="border border-slate-300 px-2 py-2 text-xs text-right">{formatCurrency(data.sgst)}</td>
+                      </>
+                    ) : (
+                      <td className="border border-slate-300 px-2 py-2 text-xs text-right">{formatCurrency(data.igst)}</td>
+                    )}
+                    <td className="border border-slate-300 px-2 py-2 text-xs text-right font-medium">
+                      {formatCurrency(data.cgst + data.sgst + data.igst)}
+                    </td>
+                  </tr>
+                ));
+              })()}
+            </tbody>
+          </table>
+        </div>
+
         {/* Totals */}
         <div className="flex justify-end mb-6">
           <div className="w-1/2 space-y-2 text-sm">
