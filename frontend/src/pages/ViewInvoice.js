@@ -310,7 +310,7 @@ const ViewInvoice = () => {
             
             {invoice.discount_amount > 0 && (
               <div className="flex justify-between">
-                <span>Discount ({invoice.discount_percent}%):</span>
+                <span>Discount on Sales{invoice.discount_type === 'percentage' ? ` (${invoice.discount_percent}%)` : ''}:</span>
                 <span className="font-medium">{formatCurrency(invoice.discount_amount)}</span>
               </div>
             )}
