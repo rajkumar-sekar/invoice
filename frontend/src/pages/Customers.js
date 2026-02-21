@@ -46,7 +46,7 @@ const Customers = () => {
         await axios.put(`${API}/customers/${editingCustomer.id}`, formData);
         toast.success('Customer updated successfully');
       } else {
-        await axios.post(`${API}/customers`, { ...formData, id: Date.now().toString() });
+        await axios.post(`${API}/customers`, formData);
         toast.success('Customer created successfully');
       }
       fetchCustomers();
