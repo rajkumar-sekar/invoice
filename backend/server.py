@@ -296,19 +296,19 @@ class InvoicePDFGenerator:
         elements.append(Spacer(1, 0.1*inch))
         
         # Amount in words
-        amount_words = Paragraph(f"<b>Amount in Words:</b> {number_to_words_indian(invoice.grand_total)}", self.styles['Normal'])
+        amount_words = Paragraph(f"<b>Amount in Words:</b> {number_to_words_indian(invoice.grand_total)}", self.styles['InvoiceNormal'])
         elements.append(amount_words)
         elements.append(Spacer(1, 0.2*inch))
         
         # Bank details if available
         if company.bank_name:
             bank_info = f"<b>Bank Details:</b><br/>Bank: {company.bank_name}<br/>A/c No: {company.account_number}<br/>IFSC: {company.ifsc_code}"
-            elements.append(Paragraph(bank_info, self.styles['Normal']))
+            elements.append(Paragraph(bank_info, self.styles['InvoiceNormal']))
             elements.append(Spacer(1, 0.1*inch))
         
         # Notes
         if invoice.notes:
-            notes = Paragraph(f"<b>Notes:</b> {invoice.notes}", self.styles['Normal'])
+            notes = Paragraph(f"<b>Notes:</b> {invoice.notes}", self.styles['InvoiceNormal'])
             elements.append(notes)
         
         doc.build(elements)
