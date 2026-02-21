@@ -382,7 +382,10 @@ class InvoicePDFGenerator:
         ]
         
         if invoice.discount_amount > 0:
-            totals_data.append(['', '', f'Discount ({invoice.discount_percent}%):', f"{invoice.discount_amount:.2f}"])
+            discount_label = f'Discount on Sales'
+            if hasattr(invoice, 'discount_type') and invoice.discount_type == 'percentage':
+                discount_label += f' ({invoice.discount_percent}%)'
+            totals_data.append(['', '', discount_label + ':', f"{invoice.discount_amount:.2f}"])
         
         totals_data.append(['', '', 'Taxable Amount:', f"{invoice.taxable_amount:.2f}"])
         
