@@ -44,7 +44,7 @@ const Products = () => {
         await axios.put(`${API}/products/${editingProduct.id}`, formData);
         toast.success('Product updated successfully');
       } else {
-        await axios.post(`${API}/products`, { ...formData, id: Date.now().toString() });
+        await axios.post(`${API}/products`, formData);
         toast.success('Product created successfully');
       }
       fetchProducts();
