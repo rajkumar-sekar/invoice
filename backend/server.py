@@ -1,15 +1,23 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException
+from fastapi.responses import StreamingResponse
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
 from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
-import uuid
-from datetime import datetime, timezone
-
+from pydantic import BaseModel, Field, EmailStr, field_validator
+from typing import List, Optional
+from datetime import datetime, date, timezone
+from decimal import Decimal
+from enum import Enum
+from io import BytesIO
+from reportlab.lib.pagesizes import A4
+from reportlab.lib import colors
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.units import inch
+from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
+from num2words import num2words
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -19,54 +27,494 @@ mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# Create the main app without a prefix
+# Create the main app
 app = FastAPI()
-
-# Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
+# ============= Models =============
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
+class PaymentStatus(str, Enum):
+    PAID = "Paid"
+    UNPAID = "Unpaid"
+    PARTIAL = "Partial"
+
+class CompanyModel(BaseModel):
+    id: Optional[str] = None
+    name: str = Field(..., min_length=1)
+    gstin: str = Field(..., pattern=r'^\d{2}[A-Z]{5}\d{4}[A-Z]{1}[A-Z\d]{1}[Z]{1}[A-Z\d]{1}$')
+    pan: Optional[str] = None
+    address: str
+    city: str
+    state: str
+    state_code: str = Field(..., pattern=r'^\d{2}$')
+    pincode: str
+    email: EmailStr
+    phone: str = Field(..., pattern=r'^\d{10}$')
+    bank_name: Optional[str] = None
+    account_number: Optional[str] = None
+    ifsc_code: Optional[str] = None
+    logo_url: Optional[str] = None
+    created_at: Optional[datetime] = None
+
+class CustomerModel(BaseModel):
+    id: Optional[str] = None
+    name: str = Field(..., min_length=1)
+    gstin: Optional[str] = Field(None, pattern=r'^\d{2}[A-Z]{5}\d{4}[A-Z]{1}[A-Z\d]{1}[Z]{1}[A-Z\d]{1}$')
+    address: str
+    city: str
+    state: str
+    state_code: str = Field(..., pattern=r'^\d{2}$')
+    pincode: str
+    email: EmailStr
+    phone: str = Field(..., pattern=r'^\d{10}$')
+    created_at: Optional[datetime] = None
+
+class ProductModel(BaseModel):
+    id: Optional[str] = None
+    name: str = Field(..., min_length=1)
+    description: Optional[str] = None
+    hsn_code: Optional[str] = Field(None, pattern=r'^\d{4,8}$')
+    sac_code: Optional[str] = Field(None, pattern=r'^\d{6}$')
+    unit: str = Field(default="PCS")
+    price: float = Field(..., gt=0)
+    gst_rate: float = Field(..., ge=0, le=28)
+    created_at: Optional[datetime] = None
+
+class InvoiceItemModel(BaseModel):
+    product_id: str
+    product_name: str
+    description: Optional[str] = None
+    hsn_code: Optional[str] = None
+    sac_code: Optional[str] = None
+    quantity: float = Field(..., gt=0)
+    unit: str
+    rate: float = Field(..., gt=0)
+    gst_rate: float
+    amount: float
+
+class InvoiceModel(BaseModel):
+    id: Optional[str] = None
+    invoice_number: str
+    invoice_date: date
+    due_date: date
+    company_id: str
+    customer_id: str
+    place_of_supply: str
+    items: List[InvoiceItemModel] = Field(..., min_length=1)
+    subtotal: float
+    discount_percent: float = Field(default=0, ge=0, le=100)
+    discount_amount: float = Field(default=0)
+    taxable_amount: float
+    cgst_amount: float = Field(default=0)
+    sgst_amount: float = Field(default=0)
+    igst_amount: float = Field(default=0)
+    total_tax: float
+    grand_total: float
+    payment_status: PaymentStatus = Field(default=PaymentStatus.UNPAID)
+    notes: Optional[str] = None
+    terms_conditions: Optional[str] = None
+    created_at: Optional[datetime] = None
+
+# ============= Helper Functions =============
+
+def generate_invoice_number(company_prefix: str = "INV") -> str:
+    """Generate invoice number with format: PREFIX-YYYY-NNN"""
+    today = date.today()
+    year = today.year
+    month = str(today.month).zfill(2)
+    # In production, increment from last invoice number
+    import random
+    seq = random.randint(1, 999)
+    return f"{company_prefix}-{year}{month}-{seq:03d}"
+
+def format_currency(amount: float) -> str:
+    """Format amount as Indian Rupees"""
+    rupee_symbol = '\u20B9'
+    return f"{rupee_symbol} {amount:,.2f}"
+
+def number_to_words_indian(amount: float) -> str:
+    """Convert number to words in Indian format"""
+    try:
+        rupees = int(amount)
+        paise = int((amount - rupees) * 100)
+        rupee_words = num2words(rupees, lang='en').title()
+        if paise > 0:
+            paise_words = num2words(paise, lang='en').title()
+            return f"{rupee_words} Rupees and {paise_words} Paise Only"
+        return f"{rupee_words} Rupees Only"
+    except:
+        return f"Rupees {amount:.2f}"
+
+# ============= PDF Generation =============
+
+class InvoicePDFGenerator:
+    def __init__(self):
+        self.styles = getSampleStyleSheet()
+        self.setup_styles()
     
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-
-class StatusCheckCreate(BaseModel):
-    client_name: str
-
-# Add your routes to the router instead of directly to app
-@api_router.get("/")
-async def root():
-    return {"message": "Hello World"}
-
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
+    def setup_styles(self):
+        self.styles.add(ParagraphStyle(
+            name='InvoiceTitle',
+            fontSize=20,
+            fontName='Helvetica-Bold',
+            alignment=1,
+            spaceAfter=20
+        ))
+        self.styles.add(ParagraphStyle(
+            name='CompanyName',
+            fontSize=14,
+            fontName='Helvetica-Bold',
+            spaceAfter=6
+        ))
+        self.styles.add(ParagraphStyle(
+            name='Normal',
+            fontSize=9,
+            leading=12
+        ))
     
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
+    async def generate_pdf(self, invoice: InvoiceModel, company: CompanyModel, customer: CustomerModel) -> BytesIO:
+        buffer = BytesIO()
+        doc = SimpleDocTemplate(buffer, pagesize=A4, rightMargin=30, leftMargin=30, topMargin=30, bottomMargin=30)
+        
+        elements = []
+        
+        # Title
+        title = Paragraph("<b>TAX INVOICE</b>", self.styles['InvoiceTitle'])
+        elements.append(title)
+        elements.append(Spacer(1, 0.2*inch))
+        
+        # Invoice metadata
+        metadata = [
+            ['Invoice No:', invoice.invoice_number, 'Invoice Date:', invoice.invoice_date.strftime('%d-%m-%Y')],
+            ['Due Date:', invoice.due_date.strftime('%d-%m-%Y'), 'Place of Supply:', invoice.place_of_supply]
+        ]
+        meta_table = Table(metadata, colWidths=[1.5*inch, 2*inch, 1.5*inch, 2*inch])
+        meta_table.setStyle(TableStyle([
+            ('FONTNAME', (0, 0), (-1, -1), 'Helvetica'),
+            ('FONTSIZE', (0, 0), (-1, -1), 9),
+            ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
+            ('FONTNAME', (2, 0), (2, -1), 'Helvetica-Bold'),
+        ]))
+        elements.append(meta_table)
+        elements.append(Spacer(1, 0.2*inch))
+        
+        # Company and Customer details
+        party_data = [
+            ['<b>From (Supplier)</b>', '<b>To (Bill To)</b>'],
+            [
+                f"<b>{company.name}</b><br/>GSTIN: {company.gstin}<br/>{company.address}<br/>{company.city}, {company.state} - {company.pincode}<br/>Email: {company.email}<br/>Phone: {company.phone}",
+                f"<b>{customer.name}</b><br/>GSTIN: {customer.gstin or 'N/A'}<br/>{customer.address}<br/>{customer.city}, {customer.state} - {customer.pincode}<br/>Email: {customer.email}<br/>Phone: {customer.phone}"
+            ]
+        ]
+        
+        party_table = Table(party_data, colWidths=[3.5*inch, 3.5*inch])
+        party_table.setStyle(TableStyle([
+            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 0), (-1, 0), 10),
+            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#e0e0e0')),
+            ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
+            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+            ('FONTSIZE', (0, 1), (-1, -1), 8),
+            ('TOPPADDING', (0, 1), (-1, -1), 10),
+            ('BOTTOMPADDING', (0, 1), (-1, -1), 10),
+            ('BOX', (0, 0), (-1, -1), 1, colors.black),
+            ('INNERGRID', (0, 0), (-1, -1), 0.5, colors.grey),
+        ]))
+        elements.append(party_table)
+        elements.append(Spacer(1, 0.2*inch))
+        
+        # Items table
+        items_data = [['S.No', 'Description', 'HSN/SAC', 'Qty', 'Unit', 'Rate', 'GST %', 'Amount']]
+        
+        for idx, item in enumerate(invoice.items, 1):
+            items_data.append([
+                str(idx),
+                item.product_name,
+                item.hsn_code or item.sac_code or 'N/A',
+                f"{item.quantity:.2f}",
+                item.unit,
+                f"{item.rate:.2f}",
+                f"{item.gst_rate}%",
+                f"{item.amount:.2f}"
+            ])
+        
+        items_table = Table(items_data, colWidths=[0.4*inch, 2.2*inch, 0.8*inch, 0.6*inch, 0.6*inch, 0.9*inch, 0.6*inch, 1*inch])
+        items_table.setStyle(TableStyle([
+            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 0), (-1, 0), 9),
+            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#333333')),
+            ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
+            ('ALIGN', (0, 0), (-1, 0), 'CENTER'),
+            ('FONTSIZE', (0, 1), (-1, -1), 8),
+            ('ALIGN', (3, 1), (-1, -1), 'RIGHT'),
+            ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
+            ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#f5f5f5')]),
+        ]))
+        elements.append(items_table)
+        elements.append(Spacer(1, 0.15*inch))
+        
+        # Totals section
+        is_intra_state = company.state == customer.state
+        
+        totals_data = [
+            ['', '', 'Subtotal:', f"{invoice.subtotal:.2f}"],
+        ]
+        
+        if invoice.discount_amount > 0:
+            totals_data.append(['', '', f'Discount ({invoice.discount_percent}%):', f"{invoice.discount_amount:.2f}"])
+        
+        totals_data.append(['', '', 'Taxable Amount:', f"{invoice.taxable_amount:.2f}"])
+        
+        if is_intra_state:
+            totals_data.extend([
+                ['', '', 'CGST:', f"{invoice.cgst_amount:.2f}"],
+                ['', '', 'SGST:', f"{invoice.sgst_amount:.2f}"],
+            ])
+        else:
+            totals_data.append(['', '', 'IGST:', f"{invoice.igst_amount:.2f}"])
+        
+        totals_data.append(['', '', '<b>Grand Total:</b>', f"<b>{invoice.grand_total:.2f}</b>"])
+        
+        totals_table = Table(totals_data, colWidths=[2*inch, 2.5*inch, 1.5*inch, 1*inch])
+        totals_table.setStyle(TableStyle([
+            ('FONTSIZE', (0, 0), (-1, -1), 9),
+            ('ALIGN', (2, 0), (3, -1), 'RIGHT'),
+            ('FONTNAME', (2, -1), (3, -1), 'Helvetica-Bold'),
+            ('FONTSIZE', (2, -1), (3, -1), 10),
+        ]))
+        elements.append(totals_table)
+        elements.append(Spacer(1, 0.1*inch))
+        
+        # Amount in words
+        amount_words = Paragraph(f"<b>Amount in Words:</b> {number_to_words_indian(invoice.grand_total)}", self.styles['Normal'])
+        elements.append(amount_words)
+        elements.append(Spacer(1, 0.2*inch))
+        
+        # Bank details if available
+        if company.bank_name:
+            bank_info = f"<b>Bank Details:</b><br/>Bank: {company.bank_name}<br/>A/c No: {company.account_number}<br/>IFSC: {company.ifsc_code}"
+            elements.append(Paragraph(bank_info, self.styles['Normal']))
+            elements.append(Spacer(1, 0.1*inch))
+        
+        # Notes
+        if invoice.notes:
+            notes = Paragraph(f"<b>Notes:</b> {invoice.notes}", self.styles['Normal'])
+            elements.append(notes)
+        
+        doc.build(elements)
+        buffer.seek(0)
+        return buffer
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
+# ============= API Endpoints =============
 
-# Include the router in the main app
+# Companies
+@api_router.post("/companies")
+async def create_company(company: CompanyModel):
+    company_dict = company.model_dump(exclude={'id'})
+    company_dict['created_at'] = datetime.now(timezone.utc).isoformat()
+    result = await db.companies.insert_one(company_dict)
+    company_dict['id'] = str(result.inserted_id)
+    return {"success": True, "data": company_dict}
+
+@api_router.get("/companies")
+async def get_companies():
+    companies = await db.companies.find({}, {"_id": 0}).to_list(1000)
+    return {"success": True, "data": companies}
+
+@api_router.get("/companies/{company_id}")
+async def get_company(company_id: str):
+    company = await db.companies.find_one({"id": company_id}, {"_id": 0})
+    if not company:
+        raise HTTPException(status_code=404, detail="Company not found")
+    return {"success": True, "data": company}
+
+@api_router.put("/companies/{company_id}")
+async def update_company(company_id: str, company: CompanyModel):
+    company_dict = company.model_dump(exclude={'id', 'created_at'})
+    result = await db.companies.update_one({"id": company_id}, {"$set": company_dict})
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Company not found")
+    return {"success": True, "message": "Company updated"}
+
+@api_router.delete("/companies/{company_id}")
+async def delete_company(company_id: str):
+    result = await db.companies.delete_one({"id": company_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Company not found")
+    return {"success": True, "message": "Company deleted"}
+
+# Customers
+@api_router.post("/customers")
+async def create_customer(customer: CustomerModel):
+    customer_dict = customer.model_dump(exclude={'id'})
+    customer_dict['created_at'] = datetime.now(timezone.utc).isoformat()
+    result = await db.customers.insert_one(customer_dict)
+    customer_dict['id'] = str(result.inserted_id)
+    return {"success": True, "data": customer_dict}
+
+@api_router.get("/customers")
+async def get_customers():
+    customers = await db.customers.find({}, {"_id": 0}).to_list(1000)
+    return {"success": True, "data": customers}
+
+@api_router.get("/customers/{customer_id}")
+async def get_customer(customer_id: str):
+    customer = await db.customers.find_one({"id": customer_id}, {"_id": 0})
+    if not customer:
+        raise HTTPException(status_code=404, detail="Customer not found")
+    return {"success": True, "data": customer}
+
+@api_router.put("/customers/{customer_id}")
+async def update_customer(customer_id: str, customer: CustomerModel):
+    customer_dict = customer.model_dump(exclude={'id', 'created_at'})
+    result = await db.customers.update_one({"id": customer_id}, {"$set": customer_dict})
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Customer not found")
+    return {"success": True, "message": "Customer updated"}
+
+@api_router.delete("/customers/{customer_id}")
+async def delete_customer(customer_id: str):
+    result = await db.customers.delete_one({"id": customer_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Customer not found")
+    return {"success": True, "message": "Customer deleted"}
+
+# Products
+@api_router.post("/products")
+async def create_product(product: ProductModel):
+    product_dict = product.model_dump(exclude={'id'})
+    product_dict['created_at'] = datetime.now(timezone.utc).isoformat()
+    result = await db.products.insert_one(product_dict)
+    product_dict['id'] = str(result.inserted_id)
+    return {"success": True, "data": product_dict}
+
+@api_router.get("/products")
+async def get_products():
+    products = await db.products.find({}, {"_id": 0}).to_list(1000)
+    return {"success": True, "data": products}
+
+@api_router.get("/products/{product_id}")
+async def get_product(product_id: str):
+    product = await db.products.find_one({"id": product_id}, {"_id": 0})
+    if not product:
+        raise HTTPException(status_code=404, detail="Product not found")
+    return {"success": True, "data": product}
+
+@api_router.put("/products/{product_id}")
+async def update_product(product_id: str, product: ProductModel):
+    product_dict = product.model_dump(exclude={'id', 'created_at'})
+    result = await db.products.update_one({"id": product_id}, {"$set": product_dict})
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Product not found")
+    return {"success": True, "message": "Product updated"}
+
+@api_router.delete("/products/{product_id}")
+async def delete_product(product_id: str):
+    result = await db.products.delete_one({"id": product_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Product not found")
+    return {"success": True, "message": "Product deleted"}
+
+# Invoices
+@api_router.post("/invoices")
+async def create_invoice(invoice: InvoiceModel):
+    invoice_dict = invoice.model_dump(exclude={'id'})
+    invoice_dict['created_at'] = datetime.now(timezone.utc).isoformat()
+    invoice_dict['invoice_date'] = invoice.invoice_date.isoformat()
+    invoice_dict['due_date'] = invoice.due_date.isoformat()
+    result = await db.invoices.insert_one(invoice_dict)
+    invoice_dict['id'] = str(result.inserted_id)
+    return {"success": True, "data": invoice_dict}
+
+@api_router.get("/invoices")
+async def get_invoices():
+    invoices = await db.invoices.find({}, {"_id": 0}).sort("created_at", -1).to_list(1000)
+    return {"success": True, "data": invoices}
+
+@api_router.get("/invoices/{invoice_id}")
+async def get_invoice(invoice_id: str):
+    invoice = await db.invoices.find_one({"id": invoice_id}, {"_id": 0})
+    if not invoice:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    return {"success": True, "data": invoice}
+
+@api_router.put("/invoices/{invoice_id}")
+async def update_invoice(invoice_id: str, invoice: InvoiceModel):
+    invoice_dict = invoice.model_dump(exclude={'id', 'created_at'})
+    invoice_dict['invoice_date'] = invoice.invoice_date.isoformat()
+    invoice_dict['due_date'] = invoice.due_date.isoformat()
+    result = await db.invoices.update_one({"id": invoice_id}, {"$set": invoice_dict})
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    return {"success": True, "message": "Invoice updated"}
+
+@api_router.delete("/invoices/{invoice_id}")
+async def delete_invoice(invoice_id: str):
+    result = await db.invoices.delete_one({"id": invoice_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    return {"success": True, "message": "Invoice deleted"}
+
+@api_router.get("/invoices/{invoice_id}/generate-pdf")
+async def generate_invoice_pdf(invoice_id: str):
+    # Fetch invoice
+    invoice_data = await db.invoices.find_one({"id": invoice_id}, {"_id": 0})
+    if not invoice_data:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    
+    # Convert date strings back to date objects
+    invoice_data['invoice_date'] = date.fromisoformat(invoice_data['invoice_date'])
+    invoice_data['due_date'] = date.fromisoformat(invoice_data['due_date'])
+    invoice = InvoiceModel(**invoice_data)
+    
+    # Fetch company and customer
+    company_data = await db.companies.find_one({"id": invoice.company_id}, {"_id": 0})
+    customer_data = await db.customers.find_one({"id": invoice.customer_id}, {"_id": 0})
+    
+    if not company_data or not customer_data:
+        raise HTTPException(status_code=404, detail="Company or Customer not found")
+    
+    company = CompanyModel(**company_data)
+    customer = CustomerModel(**customer_data)
+    
+    # Generate PDF
+    pdf_generator = InvoicePDFGenerator()
+    pdf_buffer = await pdf_generator.generate_pdf(invoice, company, customer)
+    
+    filename = f"invoice_{invoice.invoice_number.replace('/', '_')}.pdf"
+    
+    return StreamingResponse(
+        iter([pdf_buffer.getvalue()]),
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f"attachment; filename={filename}"
+        }
+    )
+
+@api_router.get("/invoices/stats/summary")
+async def get_invoice_summary():
+    invoices = await db.invoices.find({}, {"_id": 0}).to_list(1000)
+    
+    total_revenue = sum(inv.get('grand_total', 0) for inv in invoices)
+    paid_invoices = [inv for inv in invoices if inv.get('payment_status') == 'Paid']
+    unpaid_invoices = [inv for inv in invoices if inv.get('payment_status') == 'Unpaid']
+    
+    total_paid = sum(inv.get('grand_total', 0) for inv in paid_invoices)
+    total_outstanding = sum(inv.get('grand_total', 0) for inv in unpaid_invoices)
+    total_gst = sum(inv.get('total_tax', 0) for inv in invoices)
+    
+    return {
+        "success": True,
+        "data": {
+            "total_invoices": len(invoices),
+            "total_revenue": total_revenue,
+            "total_paid": total_paid,
+            "total_outstanding": total_outstanding,
+            "total_gst_collected": total_gst
+        }
+    }
+
+# Include router
 app.include_router(api_router)
 
 app.add_middleware(
@@ -77,7 +525,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Configure logging
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
