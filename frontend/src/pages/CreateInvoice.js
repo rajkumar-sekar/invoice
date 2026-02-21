@@ -221,7 +221,14 @@ const CreateInvoice = () => {
       toast.success('Invoice created successfully');
       navigate(`/invoices/${response.data.data.id}`);
     } catch (error) {
-      toast.error(error.response?.data?.detail || 'Failed to create invoice');
+      const errorMsg = error.response?.data?.detail;
+      if (Array.isArray(errorMsg)) {
+        toast.error(errorMsg.map(e => e.msg).join(', '));
+      } else if (typeof errorMsg === 'string') {
+        toast.error(errorMsg);
+      } else {
+        toast.error('Failed to create invoice. Please check your inputs.');
+      }
     }
   };
 
