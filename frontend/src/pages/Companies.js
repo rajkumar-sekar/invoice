@@ -56,7 +56,14 @@ const Companies = () => {
       fetchCompanies();
       handleCloseDialog();
     } catch (error) {
-      toast.error(error.response?.data?.detail || 'Operation failed');
+      const errorMsg = error.response?.data?.detail;
+      if (Array.isArray(errorMsg)) {
+        toast.error(errorMsg.map(e => e.msg).join(', '));
+      } else if (typeof errorMsg === 'string') {
+        toast.error(errorMsg);
+      } else {
+        toast.error('Operation failed. Please check your inputs.');
+      }
     }
   };
 
