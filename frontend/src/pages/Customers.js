@@ -205,10 +205,12 @@ const Customers = () => {
                     name="state_code"
                     value={formData.state_code}
                     onChange={handleChange}
-                    placeholder="06"
+                    placeholder="29"
+                    maxLength={2}
                     required
                     data-testid="customer-state-code-input"
                   />
+                  <p className="text-xs text-muted-foreground mt-1">2 digits (e.g., 29 for Karnataka)</p>
                 </div>
                 <div>
                   <Label htmlFor="pincode">Pincode *</Label>
