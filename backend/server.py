@@ -261,10 +261,17 @@ class InvoicePDFGenerator:
             col_widths = [0.4*inch, 2.2*inch, 0.8*inch, 0.6*inch, 0.6*inch, 0.9*inch, 0.6*inch, 1*inch]
         
         for idx, item in enumerate(invoice.items, 1):
+            # Format product name with custom label if present
+            product_desc = item.product_name
+            if hasattr(item, 'custom_label') and item.custom_label:
+                product_desc = f"{item.product_name}<br/><i><font size='7'>{item.custom_label}</font></i>"
+            
+            product_para = Paragraph(product_desc, self.styles['BodyText'])
+            
             if has_item_discount:
                 items_data.append([
                     str(idx),
-                    item.product_name,
+                    product_para,
                     item.hsn_code or item.sac_code or 'N/A',
                     f"{item.quantity:.2f}",
                     item.unit,
@@ -276,7 +283,7 @@ class InvoicePDFGenerator:
             else:
                 items_data.append([
                     str(idx),
-                    item.product_name,
+                    product_para,
                     item.hsn_code or item.sac_code or 'N/A',
                     f"{item.quantity:.2f}",
                     item.unit,
