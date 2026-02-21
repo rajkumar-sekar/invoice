@@ -155,7 +155,7 @@ const Companies = () => {
                   />
                 </div>
                 <div>
-                  <Label htmlFor="gstin">GSTIN *</Label>
+                  <Label htmlFor="gstin">GSTIN</Label>
                   <Input
                     id="gstin"
                     name="gstin"
@@ -163,10 +163,9 @@ const Companies = () => {
                     onChange={handleChange}
                     placeholder="27AABCT1234K1Z0"
                     maxLength={15}
-                    required
                     data-testid="company-gstin-input"
                   />
-                  <p className="text-xs text-muted-foreground mt-1">Format: 27AABCT1234K1Z0 (2 digits, 5 letters, 4 digits, 4 chars)</p>
+                  <p className="text-xs text-muted-foreground mt-1">Optional. Format: 27AABCT1234K1Z0</p>
                 </div>
                 <div>
                   <Label htmlFor="pan">PAN</Label>
