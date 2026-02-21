@@ -360,13 +360,16 @@ async def delete_company(company_id: str):
 @api_router.post("/customers")
 async def create_customer(customer: CustomerModel):
     customer_dict = customer.model_dump(exclude={'id', 'created_at'})
-    # Generate custom ID
-    customer_dict['id'] = str(datetime.now(timezone.utc).timestamp()).replace('.', '')
+    # Generate custom ID using timestamp
+    import time
+    customer_dict['id'] = str(int(time.time() * 1000000))
     customer_dict['created_at'] = datetime.now(timezone.utc).isoformat()
     
-    # Insert and exclude MongoDB's _id from response
+    # Insert into MongoDB
     await db.customers.insert_one(customer_dict)
-    return {"success": True, "data": customer_dict}
+    
+    # Return only the fields we want (exclude MongoDB's _id)
+    return {"success": True, "data": {k: v for k, v in customer_dict.items() if k != '_id'}}
 
 @api_router.get("/customers")
 async def get_customers():
