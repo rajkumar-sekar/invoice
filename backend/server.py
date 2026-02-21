@@ -443,7 +443,6 @@ async def delete_product(product_id: str):
 async def create_invoice(invoice: InvoiceModel):
     invoice_dict = invoice.model_dump(exclude={'id', 'created_at'})
     # Generate custom ID using timestamp
-    import time
     invoice_dict['id'] = str(int(time.time() * 1000000))
     invoice_dict['created_at'] = datetime.now(timezone.utc).isoformat()
     invoice_dict['invoice_date'] = invoice.invoice_date.isoformat()
