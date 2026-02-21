@@ -214,7 +214,12 @@ const ViewInvoice = () => {
               {invoice.items.map((item, index) => (
                 <tr key={index} data-testid="invoice-item-row">
                   <td className="border border-slate-300 px-2 py-2 text-xs">{index + 1}</td>
-                  <td className="border border-slate-300 px-2 py-2 text-xs">{item.product_name}</td>
+                  <td className="border border-slate-300 px-2 py-2 text-xs">
+                    <div>{item.product_name}</div>
+                    {item.custom_label && (
+                      <div className="text-xs text-slate-500 italic mt-1">{item.custom_label}</div>
+                    )}
+                  </td>
                   <td className="border border-slate-300 px-2 py-2 text-xs font-mono">
                     {item.hsn_code || item.sac_code || 'N/A'}
                   </td>
