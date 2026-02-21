@@ -514,6 +514,11 @@ async def get_invoice_summary():
         }
     }
 
+# Root endpoint
+@app.get("/")
+async def root():
+    return {"message": "GST Invoice App API", "status": "running"}
+
 # Include router
 app.include_router(api_router)
 
