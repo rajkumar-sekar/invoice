@@ -444,15 +444,18 @@ async def delete_product(product_id: str):
 @api_router.post("/invoices")
 async def create_invoice(invoice: InvoiceModel):
     invoice_dict = invoice.model_dump(exclude={'id', 'created_at'})
-    # Generate custom ID
-    invoice_dict['id'] = str(datetime.now(timezone.utc).timestamp()).replace('.', '')
+    # Generate custom ID using timestamp
+    import time
+    invoice_dict['id'] = str(int(time.time() * 1000000))
     invoice_dict['created_at'] = datetime.now(timezone.utc).isoformat()
     invoice_dict['invoice_date'] = invoice.invoice_date.isoformat()
     invoice_dict['due_date'] = invoice.due_date.isoformat()
     
-    # Insert and exclude MongoDB's _id from response
+    # Insert into MongoDB
     await db.invoices.insert_one(invoice_dict)
-    return {"success": True, "data": invoice_dict}
+    
+    # Return only the fields we want (exclude MongoDB's _id)
+    return {"success": True, "data": {k: v for k, v in invoice_dict.items() if k != '_id'}}
 
 @api_router.get("/invoices")
 async def get_invoices():
