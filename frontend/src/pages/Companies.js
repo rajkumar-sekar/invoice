@@ -50,7 +50,7 @@ const Companies = () => {
         await axios.put(`${API}/companies/${editingCompany.id}`, formData);
         toast.success('Company updated successfully');
       } else {
-        await axios.post(`${API}/companies`, { ...formData, id: Date.now().toString() });
+        await axios.post(`${API}/companies`, formData);
         toast.success('Company created successfully');
       }
       fetchCompanies();
