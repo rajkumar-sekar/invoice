@@ -115,11 +115,14 @@ const ViewInvoice = () => {
     <div className="space-y-6" data-testid="view-invoice-page">
       {/* Action Buttons */}
       <div className="no-print flex justify-between items-center">
-        <Button variant="outline" onClick={() => navigate('/invoices')} data-testid="back-btn">
+        <Button className="mb-[10px]" variant="outline" onClick={() => navigate('/invoices')} data-testid="back-btn">
           <ArrowLeft className="h-4 w-4 mr-2" />
           Back to Invoices
         </Button>
         <div className="flex gap-2">
+          <Button variant="outline" onClick={() => navigate(`/invoices/${id}/edit`)} data-testid="edit-btn">
+            Edit
+          </Button>
           <Button variant="outline" onClick={handlePrint} data-testid="print-btn">
             <Printer className="h-4 w-4 mr-2" />
             Print
@@ -173,12 +176,11 @@ const ViewInvoice = () => {
             <h3 className="font-bold mb-2 text-sm uppercase text-slate-600">From (Supplier)</h3>
             <div className="space-y-1 text-sm">
               <p className="font-bold text-base" data-testid="company-name">{company.name}</p>
-              <p className="text-xs">GSTIN: {company.gstin}</p>
               {company.pan && <p className="text-xs">PAN: {company.pan}</p>}
               <p className="text-xs">{company.address}</p>
               <p className="text-xs">{company.city}, {company.state} - {company.pincode}</p>
               <p className="text-xs">Email: {company.email}</p>
-              <p className="text-xs">Phone: {company.phone}</p>
+              <p className="text-xs">Phone: {company.phone}{company.gstin ? ` | GSTIN: ${company.gstin}` : ''}</p>
             </div>
           </div>
           
@@ -186,11 +188,10 @@ const ViewInvoice = () => {
             <h3 className="font-bold mb-2 text-sm uppercase text-slate-600">To (Bill To)</h3>
             <div className="space-y-1 text-sm">
               <p className="font-bold text-base" data-testid="customer-name">{customer.name}</p>
-              {customer.gstin && <p className="text-xs">GSTIN: {customer.gstin}</p>}
               <p className="text-xs">{customer.address}</p>
               <p className="text-xs">{customer.city}, {customer.state} - {customer.pincode}</p>
               <p className="text-xs">Email: {customer.email}</p>
-              <p className="text-xs">Phone: {customer.phone}</p>
+              <p className="text-xs">Phone: {customer.phone}{customer.gstin ? ` | GSTIN: ${customer.gstin}` : ''}</p>
             </div>
           </div>
         </div>
