@@ -1,5 +1,6 @@
-from fastapi import FastAPI, APIRouter, HTTPException
+from fastapi import FastAPI, APIRouter, HTTPException, Depends
 from fastapi.responses import StreamingResponse
+from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -9,7 +10,7 @@ import time
 from pathlib import Path
 from pydantic import BaseModel, Field, EmailStr, field_validator
 from typing import List, Optional
-from datetime import datetime, date, timezone
+from datetime import datetime, date, timezone, timedelta
 from decimal import Decimal
 from enum import Enum
 from io import BytesIO
@@ -19,18 +20,75 @@ from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import inch
 from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
 from num2words import num2words
+import jwt
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
 # MongoDB connection
-mongo_url = os.environ['MONGO_URL']
+mongo_url = os.getenv('MONGO_URL', 'mongodb://localhost:27017')
+db_name = os.getenv('DB_NAME', 'invoicedb')
 client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ['DB_NAME']]
+db = client[db_name]
+
+# simple auth settings
+SECRET_KEY = os.environ.get('SECRET_KEY', 'supersecret')
+ALGORITHM = 'HS256'
+# number of minutes before a JWT expires; can be overridden via environment variable
+# set to 6 hours (360 minutes) as requested
+ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv('ACCESS_TOKEN_EXPIRE_MINUTES', '360'))
+
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl='/api/login')
+
+def authenticate_user(username: str, password: str) -> bool:
+    return username == 'arun' and password == 'Arun@123'
+
+def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
+    to_encode = data.copy()
+    if expires_delta:
+        expire = datetime.utcnow() + expires_delta
+    else:
+        expire = datetime.utcnow() + timedelta(minutes=15)
+    to_encode.update({'exp': expire})
+    return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+
+def get_current_user(token: str = Depends(oauth2_scheme)):
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        username: str = payload.get('sub')
+        if username != 'arun':
+            raise HTTPException(status_code=401, detail='Not authenticated')
+        return {'username': username}
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(status_code=401, detail='Token expired')
+    except jwt.PyJWTError:
+        raise HTTPException(status_code=401, detail='Not authenticated')
 
 # Create the main app
 app = FastAPI()
+
+# Add CORS middleware FIRST (before routes) so preflight OPTIONS requests work
+app.add_middleware(
+    CORSMiddleware,
+    allow_credentials=True,
+    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 api_router = APIRouter(prefix="/api")
+
+# login route
+@app.post("/api/login")
+async def login(form_data: OAuth2PasswordRequestForm = Depends()):
+    if not authenticate_user(form_data.username, form_data.password):
+        raise HTTPException(status_code=400, detail="Incorrect username or password")
+    access_token = create_access_token(
+        data={"sub": form_data.username},
+        expires_delta=timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    )
+    return {"access_token": access_token, "token_type": "bearer"}
+
 
 # ============= Models =============
 
@@ -49,7 +107,7 @@ class CompanyModel(BaseModel):
     state: str
     state_code: Optional[str] = Field(None, pattern=r'^\d{2}$')
     pincode: str
-    email: EmailStr
+    email: Optional[EmailStr] = None
     phone: str = Field(..., pattern=r'^\d{10}$')
     bank_name: Optional[str] = None
     account_number: Optional[str] = None
@@ -57,7 +115,7 @@ class CompanyModel(BaseModel):
     logo_url: Optional[str] = None
     created_at: Optional[datetime] = None
     
-    @field_validator('gstin', 'state_code', mode='before')
+    @field_validator('gstin', 'state_code', 'email', mode='before')
     @classmethod
     def empty_str_to_none(cls, v):
         if v == '' or v is None:
@@ -73,11 +131,11 @@ class CustomerModel(BaseModel):
     state: str
     state_code: Optional[str] = Field(None, pattern=r'^\d{2}$')
     pincode: str
-    email: EmailStr
+    email: Optional[EmailStr] = None
     phone: str = Field(..., pattern=r'^\d{10}$')
     created_at: Optional[datetime] = None
     
-    @field_validator('gstin', 'state_code', mode='before')
+    @field_validator('gstin', 'state_code', 'email', mode='before')
     @classmethod
     def empty_str_to_none(cls, v):
         if v == '' or v is None:
@@ -202,6 +260,7 @@ class InvoicePDFGenerator:
     async def generate_pdf(self, invoice: InvoiceModel, company: CompanyModel, customer: CustomerModel) -> BytesIO:
         buffer = BytesIO()
         doc = SimpleDocTemplate(buffer, pagesize=A4, rightMargin=30, leftMargin=30, topMargin=30, bottomMargin=30)
+        available_width = doc.width
         
         elements = []
         
@@ -226,15 +285,49 @@ class InvoicePDFGenerator:
         elements.append(Spacer(1, 0.2*inch))
         
         # Company and Customer details
+        supplier_contact_line = f"Phone: {company.phone}"
+        if company.gstin:
+            supplier_contact_line += f" | GSTIN: {company.gstin}"
+
+        supplier_lines = [
+            f"<b>{company.name}</b>",
+            f"{company.address}",
+            f"{company.city}, {company.state} - {company.pincode}",
+        ]
+        if company.email:
+            supplier_lines.append(f"Email: {company.email}")
+        supplier_lines.append(supplier_contact_line)
+
+        customer_lines = [
+            f"<b>{customer.name}</b>",
+            f"{customer.address}",
+            f"{customer.city}, {customer.state} - {customer.pincode}",
+        ]
+        if customer.email:
+            customer_lines.append(f"Email: {customer.email}")
+        if customer.phone:
+            customer_lines.append(f"Phone: {customer.phone}")
+        if customer.gstin:
+            customer_lines.append(f"GSTIN: {customer.gstin}")
+
         party_data = [
-            ['<b>From (Supplier)</b>', '<b>To (Bill To)</b>'],
             [
-                f"<b>{company.name}</b><br/>GSTIN: {company.gstin}<br/>{company.address}<br/>{company.city}, {company.state} - {company.pincode}<br/>Email: {company.email}<br/>Phone: {company.phone}",
-                f"<b>{customer.name}</b><br/>GSTIN: {customer.gstin or 'N/A'}<br/>{customer.address}<br/>{customer.city}, {customer.state} - {customer.pincode}<br/>Email: {customer.email}<br/>Phone: {customer.phone}"
+                Paragraph('<b>From (Supplier)</b>', self.styles['InvoiceNormal']),
+                Paragraph('<b>To (Bill To)</b>', self.styles['InvoiceNormal'])
+            ],
+            [
+                Paragraph(
+                    "<br/>".join(supplier_lines),
+                    self.styles['InvoiceNormal'],
+                ),
+                Paragraph(
+                    "<br/>".join(customer_lines),
+                    self.styles['InvoiceNormal'],
+                ),
             ]
         ]
         
-        party_table = Table(party_data, colWidths=[3.5*inch, 3.5*inch])
+        party_table = Table(party_data, colWidths=[available_width / 2.0, available_width / 2.0])
         party_table.setStyle(TableStyle([
             ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
             ('FONTSIZE', (0, 0), (-1, 0), 10),
@@ -255,10 +348,29 @@ class InvoicePDFGenerator:
         
         if has_item_discount:
             items_data = [['S.No', 'Description', 'HSN/SAC', 'Qty', 'Unit', 'Rate', 'Disc %', 'GST %', 'Amount']]
-            col_widths = [0.4*inch, 1.8*inch, 0.8*inch, 0.5*inch, 0.5*inch, 0.8*inch, 0.5*inch, 0.5*inch, 0.9*inch]
+            col_widths = [
+                available_width * 0.06,
+                available_width * 0.31,
+                available_width * 0.11,
+                available_width * 0.08,
+                available_width * 0.08,
+                available_width * 0.11,
+                available_width * 0.08,
+                available_width * 0.08,
+                available_width * 0.09,
+            ]
         else:
             items_data = [['S.No', 'Description', 'HSN/SAC', 'Qty', 'Unit', 'Rate', 'GST %', 'Amount']]
-            col_widths = [0.4*inch, 2.2*inch, 0.8*inch, 0.6*inch, 0.6*inch, 0.9*inch, 0.6*inch, 1*inch]
+            col_widths = [
+                available_width * 0.06,
+                available_width * 0.35,
+                available_width * 0.12,
+                available_width * 0.09,
+                available_width * 0.09,
+                available_width * 0.11,
+                available_width * 0.08,
+                available_width * 0.10,
+            ]
         
         for idx, item in enumerate(invoice.items, 1):
             # Format product name with custom label if present
@@ -300,6 +412,9 @@ class InvoicePDFGenerator:
             ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
             ('ALIGN', (0, 0), (-1, 0), 'CENTER'),
             ('FONTSIZE', (0, 1), (-1, -1), 8),
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+            ('LEFTPADDING', (0, 0), (-1, -1), 5),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 5),
             ('ALIGN', (3, 1), (-1, -1), 'RIGHT'),
             ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
             ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#f5f5f5')]),
@@ -330,7 +445,7 @@ class InvoicePDFGenerator:
         else:
             totals_data.append(['', '', 'IGST:', f"{invoice.igst_amount:.2f}"])
         
-        totals_data.append(['', '', '<b>Grand Total:</b>', f"<b>{invoice.grand_total:.2f}</b>"])
+        totals_data.append(['', '', 'Grand Total:', f"{invoice.grand_total:.2f}"])
         
         totals_table = Table(totals_data, colWidths=[2*inch, 2.5*inch, 1.5*inch, 1*inch])
         totals_table.setStyle(TableStyle([
@@ -410,9 +525,26 @@ class InvoicePDFGenerator:
                 ])
         
         if is_intra_state:
-            hsn_table = Table(hsn_data, colWidths=[1.5*inch, 1.5*inch, 1.2*inch, 1.2*inch, 1.2*inch])
+            hsn_table = Table(
+                hsn_data,
+                colWidths=[
+                    available_width * 0.28,
+                    available_width * 0.20,
+                    available_width * 0.17,
+                    available_width * 0.17,
+                    available_width * 0.18,
+                ]
+            )
         else:
-            hsn_table = Table(hsn_data, colWidths=[2*inch, 2*inch, 1.5*inch, 1.5*inch])
+            hsn_table = Table(
+                hsn_data,
+                colWidths=[
+                    available_width * 0.33,
+                    available_width * 0.25,
+                    available_width * 0.20,
+                    available_width * 0.22,
+                ]
+            )
         
         hsn_table.setStyle(TableStyle([
             ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
@@ -421,6 +553,9 @@ class InvoicePDFGenerator:
             ('ALIGN', (0, 0), (0, -1), 'LEFT'),
             ('ALIGN', (1, 0), (-1, -1), 'RIGHT'),
             ('FONTSIZE', (0, 1), (-1, -1), 8),
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+            ('LEFTPADDING', (0, 0), (-1, -1), 5),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 5),
             ('GRID', (0, 0), (-1, -1), 0.5, colors.grey),
             ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#f9f9f9')]),
         ]))
@@ -428,7 +563,7 @@ class InvoicePDFGenerator:
         # Add title for HSN summary
         hsn_title = Paragraph("<b>Tax Summary (HSN/SAC-wise)</b>", self.styles['CompanyName'])
         elements.append(hsn_title)
-        elements.append(Spacer(1, 0.1*inch))
+        elements.append(Spacer(1, 0.15*inch))
         elements.append(hsn_table)
         
         doc.build(elements)
@@ -564,11 +699,17 @@ async def delete_product(product_id: str):
 @api_router.post("/invoices")
 async def create_invoice(invoice: InvoiceModel):
     invoice_dict = invoice.model_dump(exclude={'id', 'created_at'})
+    invoice_dict['invoice_date'] = invoice.invoice_date.isoformat()
+    invoice_dict['due_date'] = invoice.due_date.isoformat()
+
+    # ensure invoice_number is unique
+    existing = await db.invoices.find_one({"invoice_number": invoice_dict.get('invoice_number')})
+    if existing:
+        raise HTTPException(status_code=400, detail="Invoice number already exists")
+
     # Generate custom ID using timestamp
     invoice_dict['id'] = str(int(time.time() * 1000000))
     invoice_dict['created_at'] = datetime.now(timezone.utc).isoformat()
-    invoice_dict['invoice_date'] = invoice.invoice_date.isoformat()
-    invoice_dict['due_date'] = invoice.due_date.isoformat()
     
     # Insert into MongoDB
     await db.invoices.insert_one(invoice_dict)
@@ -593,6 +734,8 @@ async def update_invoice(invoice_id: str, invoice: InvoiceModel):
     invoice_dict = invoice.model_dump(exclude={'id', 'created_at'})
     invoice_dict['invoice_date'] = invoice.invoice_date.isoformat()
     invoice_dict['due_date'] = invoice.due_date.isoformat()
+
+    # ensure invoice exists
     result = await db.invoices.update_one({"id": invoice_id}, {"$set": invoice_dict})
     if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="Invoice not found")
@@ -642,8 +785,22 @@ async def generate_invoice_pdf(invoice_id: str):
     )
 
 @api_router.get("/invoices/stats/summary")
-async def get_invoice_summary():
-    invoices = await db.invoices.find({}, {"_id": 0}).to_list(1000)
+async def get_invoice_summary(start_date: Optional[str] = None, end_date: Optional[str] = None, payment_status: Optional[str] = None):
+    query = {}
+    
+    # If date range is provided, filter by invoice_date
+    if start_date and end_date:
+        query['invoice_date'] = {'$gte': start_date, '$lte': end_date}
+    elif start_date:
+        query['invoice_date'] = {'$gte': start_date}
+    elif end_date:
+        query['invoice_date'] = {'$lte': end_date}
+    
+    # If payment_status is provided, filter by it
+    if payment_status:
+        query['payment_status'] = payment_status
+    
+    invoices = await db.invoices.find(query, {"_id": 0}).to_list(1000)
     
     total_revenue = sum(inv.get('grand_total', 0) for inv in invoices)
     paid_invoices = [inv for inv in invoices if inv.get('payment_status') == 'Paid']
@@ -669,16 +826,9 @@ async def get_invoice_summary():
 async def root():
     return {"message": "GST Invoice App API", "status": "running"}
 
-# Include router
-app.include_router(api_router)
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+# include api router after all endpoints
+app.include_router(api_router, dependencies=[Depends(get_current_user)])
 
 logging.basicConfig(
     level=logging.INFO,

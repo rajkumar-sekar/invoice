@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { Plus, Trash2, Save } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -13,6 +13,7 @@ const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 const CreateInvoice = () => {
   const navigate = useNavigate();
+  const { id: invoiceId } = useParams();
   const [companies, setCompanies] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [products, setProducts] = useState([]);
@@ -51,8 +52,46 @@ const CreateInvoice = () => {
 
   useEffect(() => {
     fetchData();
-    generateInvoiceNumber();
   }, []);
+
+  // generate number only for new invoices
+  useEffect(() => {
+    if (!invoiceId) {
+      generateInvoiceNumber();
+    }
+  }, [invoiceId]);
+
+  // once data is loaded and if we are editing, populate form
+  const loadInvoice = useCallback(async (id) => {
+    try {
+      const res = await axios.get(`${API}/invoices/${id}`);
+      const inv = res.data.data;
+      // populate form fields
+      setFormData({
+        invoice_number: inv.invoice_number,
+        invoice_date: inv.invoice_date,
+        due_date: inv.due_date,
+        place_of_supply: inv.place_of_supply,
+        discount_type: inv.discount_type,
+        discount_percent: inv.discount_percent,
+        discount_amount: inv.discount_amount,
+        payment_status: inv.payment_status,
+        notes: inv.notes || '',
+        terms_conditions: inv.terms_conditions || '',
+      });
+      setSelectedCompany(companies.find((c) => c.id === inv.company_id) || null);
+      setSelectedCustomer(customers.find((c) => c.id === inv.customer_id) || null);
+      setItems(inv.items.map((item) => ({ ...item })));
+    } catch (error) {
+      toast.error('Failed to load invoice');
+    }
+  }, [companies, customers]);
+
+  useEffect(() => {
+    if (invoiceId && companies.length && customers.length && products.length) {
+      loadInvoice(invoiceId);
+    }
+  }, [invoiceId, companies, customers, products, loadInvoice]);
 
   const fetchData = async () => {
     try {
@@ -68,6 +107,7 @@ const CreateInvoice = () => {
       toast.error('Failed to fetch data');
     }
   };
+
 
   const generateInvoiceNumber = () => {
     const today = new Date();
@@ -234,9 +274,18 @@ const CreateInvoice = () => {
     };
     
     try {
-      const response = await axios.post(`${API}/invoices`, invoiceData);
-      toast.success('Invoice created successfully');
-      navigate(`/invoices/${response.data.data.id}`);
+      let response;
+      if (invoiceId) {
+        // Update existing invoice
+        response = await axios.put(`${API}/invoices/${invoiceId}`, invoiceData);
+        toast.success('Invoice updated successfully');
+        navigate(`/invoices/${invoiceId}`);
+      } else {
+        // Create new invoice
+        response = await axios.post(`${API}/invoices`, invoiceData);
+        toast.success('Invoice created successfully');
+        navigate(`/invoices/${response.data.data.id}`);
+      }
     } catch (error) {
       const errorMsg = error.response?.data?.detail;
       if (Array.isArray(errorMsg)) {
@@ -260,14 +309,14 @@ const CreateInvoice = () => {
   return (
     <div className="max-w-6xl mx-auto space-y-6" data-testid="create-invoice-page">
       <div className="flex justify-between items-center">
-        <h2 className="text-2xl font-bold">Create Invoice</h2>
+        <h2 className="text-2xl font-bold">{invoiceId ? 'Edit Invoice' : 'Create Invoice'}</h2>
         <div className="flex gap-2">
           <Button variant="outline" onClick={() => navigate('/invoices')}>
             Cancel
           </Button>
           <Button onClick={handleSubmit} className="btn-hover" data-testid="save-invoice-btn">
             <Save className="h-4 w-4 mr-2" />
-            Save Invoice
+            {invoiceId ? 'Update' : 'Save'} Invoice
           </Button>
         </div>
       </div>
@@ -315,7 +364,7 @@ const CreateInvoice = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <Label htmlFor="company">Select Company *</Label>
-              <Select onValueChange={handleCompanyChange}>
+              <Select value={selectedCompany?.id || ''} onValueChange={handleCompanyChange}>
                 <SelectTrigger data-testid="company-select">
                   <SelectValue placeholder="Select company" />
                 </SelectTrigger>
@@ -330,7 +379,7 @@ const CreateInvoice = () => {
             </div>
             <div>
               <Label htmlFor="customer">Select Customer *</Label>
-              <Select onValueChange={handleCustomerChange}>
+              <Select value={selectedCustomer?.id || ''} onValueChange={handleCustomerChange}>
                 <SelectTrigger data-testid="customer-select">
                   <SelectValue placeholder="Select customer" />
                 </SelectTrigger>
